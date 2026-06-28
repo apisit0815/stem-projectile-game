@@ -1,0 +1,11 @@
+# Development files
+.agents/
+.gemini/
+*.log
+
+# Windows thumbnail caches
+Thumbs.db
+ehthumbs.db
+
+# OS files
+.DS_Store

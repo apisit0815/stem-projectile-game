@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projectile Simulator - STEM Game</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Style stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header Section -->
+        <header>
+            <div class="logo">
+                <span class="icon">☄️</span>
+                <h1>PROJECTILE <span>SIMULATOR</span></h1>
+            </div>
+            <div class="header-status">
+                <div class="score-indicator">คะแนน: <span id="scoreBadge">0</span></div>
+                <div class="level-indicator" id="levelBadge">ด่าน 1</div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="game-layout">
+            <!-- Left Side: Canvas & HUD Overlays -->
+            <div class="canvas-container">
+                <!-- Stats HUD Overlay -->
+                <div class="stats-hud">
+                    <div class="hud-item">
+                        <span class="hud-label">ความเร็วต้น (v₀)</span>
+                        <span class="hud-value" id="hudVelocity">65 m/s</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">มุมยิง (θ)</span>
+                        <span class="hud-value" id="hudAngle">45°</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">ระยะยิงสูงสุด (R)</span>
+                        <span class="hud-value" id="hudDistance">0.0 m</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">ความสูงสูงสุด (H)</span>
+                        <span class="hud-value" id="hudMaxHeight">0.0 m</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">กระสุนเหลือ (Ammo)</span>
+                        <div class="ammo-dots" id="hudAmmo">
+                            <span class="ammo-dot active"></span>
+                            <span class="ammo-dot active"></span>
+                            <span class="ammo-dot active"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canvas -->
+                <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+                <!-- Modal Overlay for Level Cleared -->
+                <div class="overlay" id="levelClearedOverlay">
+                    <div class="modal-card">
+                        <div class="success-icon">🏆</div>
+                        <h2 id="winMessage">ชนะด่าน 1!</h2>
+                        <p class="modal-desc">คุณยิงโดนเป้าหมายได้อย่างแม่นยำ!</p>
+                        
+                        <div class="shot-stats">
+                            <div class="stat-box">
+                                <span class="stat-val" id="statShots">1</span>
+                                <span class="stat-lbl">จำนวนครั้งที่ยิง</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-val" id="statAccuracy">100%</span>
+                                <span class="stat-lbl">ความแม่นยำ</span>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary btn-large" id="nextLevelBtn">
+                            ไปด่านต่อไป <span>➔</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Modal Overlay for Level Failed -->
+                <div class="overlay" id="levelFailedOverlay">
+                    <div class="modal-card failed-card">
+                        <div class="failed-icon">💥</div>
+                        <h2>ยิงพลาดครบ 3 ครั้ง!</h2>
+                        <p class="modal-desc">คุณใช้กระสุนหมดก่อนที่จะยิงโดนเป้าหมายในด่านนี้ ระบบได้รีเซ็ตคะแนนของด่านนี้แล้ว</p>
+                        
+                        <div class="shot-stats">
+                            <div class="stat-box">
+                                <span class="stat-val">3</span>
+                                <span class="stat-lbl">จำนวนครั้งที่ยิง</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-val" style="color: var(--accent-rose);">0%</span>
+                                <span class="stat-lbl">ความแม่นยำ</span>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary btn-large btn-danger" id="retryLevelBtn">
+                            ลองใหม่อีกครั้ง <span>↺</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Game Complete Overlay -->
+                <div class="overlay" id="gameCompleteOverlay">
+                    <div class="modal-card">
+                        <div class="success-icon animate-bounce">👑</div>
+                        <h2>ยินดีด้วย! คุณผ่านครบทุกด่าน</h2>
+                        
+                        <div class="final-score-container">
+                            <span class="final-score-lbl">คะแนนรวมทั้งหมด</span>
+                            <span class="final-score-val" id="finalScore">0</span>
+                            <span class="final-score-unit">คะแนน</span>
+                        </div>
+
+                        <p class="modal-desc">คุณได้เรียนรู้หลักการฟิสิกส์โปรเจกไทล์และทำลายเป้าหมายทั้งหมดแล้ว!</p>
+                        <button class="btn btn-primary btn-large" id="restartGameBtn">
+                            เล่นใหม่อีกครั้ง <span>↺</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Control Deck (Below canvas or on side depending on viewport) -->
+            <div class="control-deck">
+                <div class="control-group">
+                    <div class="control-header">
+                        <label for="angleSlider">มุมยิง (Angle)</label>
+                        <span class="control-value" id="angleVal">45°</span>
+                    </div>
+                    <div class="slider-wrapper">
+                        <span class="slider-limit">0°</span>
+                        <input type="range" id="angleSlider" min="0" max="90" value="45" class="custom-slider">
+                        <span class="slider-limit">90°</span>
+                    </div>
+                </div>
+
+                 <div class="control-group velocity-control">
+                    <div class="control-header">
+                        <label for="velocitySlider">ความเร็วต้น (Velocity)</label>
+                        <span class="control-value" id="velocityVal">65 m/s</span>
+                    </div>
+                    <div class="slider-wrapper">
+                        <span class="slider-limit">30 m/s</span>
+                        <input type="range" id="velocitySlider" min="30" max="100" value="65" class="custom-slider">
+                        <span class="slider-limit">100 m/s</span>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" id="clearPathsBtn" title="ล้างเส้นทางการยิง">
+                        ล้างเส้นทาง
+                    </button>
+                    <button class="btn btn-primary btn-shoot" id="shootBtn">
+                        <span class="shoot-icon">🚀</span> ยิง (Shoot)
+                    </button>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Footer / Instructions -->
+        <footer>
+            <p>💡 <strong>วิธีควบคุม:</strong> เลื่อนสไลเดอร์เพื่อปรับมุมยิง หรือ <strong>คลิกและลากเมาส์บนหน้าจอ Canvas</strong> เพื่อเล็งปืนใหญ่โดยตรง จากนั้นกดปุ่ม "ยิง"</p>
+        </footer>
+    </div>
+
+    <!-- Script source -->
+    <script src="script.js"></script>
+</body>
+</html>
