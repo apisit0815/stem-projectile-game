@@ -49,7 +49,7 @@ body {
 
 .app-container {
     width: 100%;
-    max-width: 1040px;
+    max-width: 1240px; /* Expanded to fit sidebar */
     display: flex;
     flex-direction: column;
     gap: 1.2rem;
@@ -62,26 +62,6 @@ header {
     align-items: center;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--border-color);
-}
-
-.header-status {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.score-indicator {
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    color: var(--accent-gold);
-    padding: 0.4rem 1.2rem;
-    border-radius: 50px;
-    font-family: var(--font-heading);
-    font-weight: 800;
-    font-size: 0.95rem;
-    letter-spacing: 0.5px;
-    box-shadow: 0 0 10px rgba(245, 158, 11, 0.15);
-    transition: var(--transition-smooth);
 }
 
 .logo {
@@ -109,6 +89,60 @@ header {
     margin-left: 4px;
 }
 
+.header-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.gravity-select-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    padding: 0.4rem 1rem;
+    border-radius: 50px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.custom-select {
+    background: transparent;
+    border: none;
+    color: var(--accent-cyan);
+    font-family: var(--font-heading);
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.custom-select option {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.header-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.score-indicator {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--accent-gold);
+    padding: 0.4rem 1.2rem;
+    border-radius: 50px;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    font-size: 0.95rem;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.15);
+    transition: var(--transition-smooth);
+}
+
 .level-indicator {
     background: linear-gradient(135deg, #1d4ed8, #06b6d4);
     color: white;
@@ -123,8 +157,21 @@ header {
     transition: var(--transition-smooth);
 }
 
-/* Main Layout */
+/* Main Layout Grid */
 .game-layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 992px) {
+    .game-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.main-board {
     display: flex;
     flex-direction: column;
     gap: 1.2rem;
@@ -162,18 +209,18 @@ header {
     left: 16px;
     right: 16px;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(6, 1fr); /* Expanded to 6 items */
+    gap: 10px;
     z-index: 10;
-    pointer-events: none; /* Let clicks pass through to canvas */
+    pointer-events: none;
 }
 
 .hud-item {
-    background: rgba(19, 27, 46, 0.7);
+    background: rgba(19, 27, 46, 0.75);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.05);
-    padding: 8px 12px;
+    padding: 8px 10px;
     border-radius: 8px;
     display: flex;
     flex-direction: column;
@@ -181,16 +228,17 @@ header {
 }
 
 .hud-label {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     color: var(--text-secondary);
     font-weight: 500;
 }
 
 .hud-value {
     font-family: var(--font-heading);
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: var(--accent-cyan);
+    white-space: nowrap;
 }
 
 /* Controls Deck */
@@ -200,7 +248,7 @@ header {
     border-radius: 16px;
     padding: 1.2rem;
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: 1fr 1fr 1.3fr auto; /* 4 Columns */
     align-items: center;
     gap: 1.5rem;
     box-shadow: var(--card-shadow);
@@ -225,15 +273,16 @@ header {
     align-items: center;
 }
 
-.control-header label {
-    font-size: 0.9rem;
+.control-header label, 
+.control-group label {
+    font-size: 0.85rem;
     font-weight: 600;
     color: var(--text-secondary);
 }
 
 .control-value {
     font-family: var(--font-heading);
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     font-weight: 800;
     color: var(--accent-cyan);
 }
@@ -246,10 +295,10 @@ header {
 }
 
 .slider-limit {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--text-muted);
     font-family: var(--font-heading);
-    width: 24px;
+    width: 28px;
     text-align: center;
 }
 
@@ -267,8 +316,8 @@ header {
 .custom-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     background: var(--accent-cyan);
     cursor: pointer;
@@ -282,8 +331,8 @@ header {
 }
 
 .custom-slider::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     background: var(--accent-cyan);
     cursor: pointer;
@@ -292,23 +341,49 @@ header {
     transition: var(--transition-smooth);
 }
 
-.custom-slider::-moz-range-thumb:hover {
-    transform: scale(1.2);
-    box-shadow: 0 0 12px var(--accent-cyan);
+/* Projectile Type Selection buttons */
+.projectile-selector {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
 }
 
-/* Velocity Info Area Styles cleaned (using generic slider wrapper now) */
+.btn-proj {
+    padding: 6px 8px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600;
+    background-color: var(--bg-app) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-secondary) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+}
+
+.btn-proj:hover {
+    background-color: var(--bg-surface-hover) !important;
+    color: var(--text-primary) !important;
+    transform: none !important;
+}
+
+.btn-proj.active {
+    background: linear-gradient(135deg, #0284c7, #06b6d4) !important;
+    color: white !important;
+    border-color: transparent !important;
+    box-shadow: 0 0 8px var(--accent-cyan-glow) !important;
+}
 
 /* Action Buttons */
 .action-buttons {
     display: flex;
-    gap: 0.75rem;
+    flex-direction: column;
+    gap: 0.6rem;
+    align-self: center;
 }
 
 .btn {
     font-family: var(--font-heading);
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     padding: 0.6rem 1.2rem;
     border-radius: 10px;
     border: 1px solid transparent;
@@ -332,10 +407,6 @@ header {
     filter: brightness(1.1);
 }
 
-.btn-primary:active {
-    transform: translateY(0);
-}
-
 .btn-secondary {
     background-color: var(--bg-app);
     border-color: var(--border-color);
@@ -345,21 +416,14 @@ header {
 .btn-secondary:hover {
     background-color: var(--bg-surface-hover);
     color: var(--text-primary);
-    border-color: var(--text-muted);
 }
 
 .btn-shoot {
-    font-size: 1.1rem;
-    padding: 0.8rem 1.8rem;
+    font-size: 1.05rem;
+    padding: 0.75rem 1.6rem;
     text-transform: uppercase;
     font-weight: 800;
     letter-spacing: 0.5px;
-    background: linear-gradient(135deg, #06b6d4, #0891b2);
-    box-shadow: 0 4px 15px rgba(6, 182, 212, 0.35);
-}
-
-.btn-shoot:hover {
-    box-shadow: 0 6px 20px rgba(6, 182, 212, 0.5), 0 0 10px rgba(6, 182, 212, 0.2);
 }
 
 /* Modals & Overlays */
@@ -405,7 +469,7 @@ header {
 
 .success-icon {
     font-size: 3.2rem;
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.5rem;
     filter: drop-shadow(0 0 10px var(--accent-gold-glow));
     display: inline-block;
 }
@@ -428,23 +492,23 @@ header {
 
 .modal-desc {
     color: var(--text-secondary);
-    font-size: 0.95rem;
-    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    margin-bottom: 1.2rem;
     line-height: 1.5;
 }
 
 .shot-stats {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 1.8rem;
+    gap: 10px;
+    margin-bottom: 1.2rem;
 }
 
 .stat-box {
     background-color: var(--bg-app);
     border: 1px solid var(--border-color);
-    padding: 10px;
-    border-radius: 10px;
+    padding: 8px;
+    border-radius: 8px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -453,14 +517,46 @@ header {
 
 .stat-val {
     font-family: var(--font-heading);
-    font-size: 1.4rem;
+    font-size: 1.25rem;
     font-weight: 800;
     color: var(--accent-cyan);
 }
 
 .stat-lbl {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     color: var(--text-muted);
+}
+
+/* Gamified Medal Badges */
+.medal-badge {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    padding: 6px 16px;
+    border-radius: 8px;
+    margin-bottom: 1.2rem;
+    animation: medalPulse 1.5s infinite alternate;
+}
+
+.medal-stars {
+    font-size: 1rem;
+    letter-spacing: 2px;
+}
+
+.medal-title {
+    font-family: var(--font-heading);
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--accent-gold);
+    text-transform: uppercase;
+}
+
+@keyframes medalPulse {
+    0% { transform: scale(0.97); box-shadow: 0 0 5px rgba(245, 158, 11, 0.1); }
+    100% { transform: scale(1.03); box-shadow: 0 0 15px rgba(245, 158, 11, 0.3); }
 }
 
 .btn-large {
@@ -469,20 +565,147 @@ header {
     font-size: 1.1rem;
 }
 
-/* Footer Instructions */
-footer {
-    text-align: center;
-    padding: 0.4rem 0;
+/* Physics Calculator Sidebar styling */
+.calculator-sidebar {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    box-shadow: var(--card-shadow);
+    align-self: stretch;
 }
 
-footer p {
-    font-size: 0.8rem;
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 8px;
+}
+
+.sidebar-header .header-icon {
+    font-size: 1.2rem;
+}
+
+.sidebar-header h3 {
+    font-family: var(--font-heading);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.formula-card {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    padding: 10px;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.formula-card h4 {
+    font-size: 0.75rem;
     color: var(--text-muted);
-    line-height: 1.5;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
-footer strong {
+.math-eq {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.eq-label {
+    font-size: 0.7rem;
     color: var(--text-secondary);
+}
+
+.eq-val {
+    font-family: var(--font-heading);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--accent-cyan);
+    background: rgba(6, 182, 212, 0.05);
+    padding: 4px 8px;
+    border-radius: 4px;
+    text-align: center;
+}
+
+.calc-widget {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background-color: rgba(32, 46, 76, 0.1);
+    border: 1px solid var(--border-color);
+    padding: 12px;
+    border-radius: 10px;
+}
+
+.calc-widget h4 {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.calc-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.calc-group label {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+}
+
+.calc-input {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    outline: none;
+    font-size: 0.85rem;
+}
+
+.calc-input:focus {
+    border-color: var(--accent-cyan);
+}
+
+.calc-results {
+    border-top: 1px solid var(--border-color);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.res-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+}
+
+.res-lbl {
+    color: var(--text-secondary);
+}
+
+.res-val {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--accent-gold);
+}
+
+.calc-footnote {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    line-height: 1.4;
 }
 
 /* Ammo Indicators in HUD */
@@ -490,12 +713,12 @@ footer strong {
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
+    height: 18px;
 }
 
 .ammo-dot {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background-color: var(--bg-app);
     border: 1px solid var(--border-color);
@@ -549,7 +772,8 @@ footer strong {
 .victory-active header,
 .victory-active .control-deck,
 .victory-active footer,
-.victory-active .stats-hud {
+.victory-active .stats-hud,
+.victory-active .calculator-sidebar {
     display: none !important;
 }
 
@@ -604,4 +828,20 @@ footer strong {
         transform: scale(1.05);
         text-shadow: 0 0 25px rgba(245, 158, 11, 0.7);
     }
+}
+
+/* Footer Instructions */
+footer {
+    text-align: center;
+    padding: 0.4rem 0;
+}
+
+footer p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+footer strong {
+    color: var(--text-secondary);
 }

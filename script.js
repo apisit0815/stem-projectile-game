@@ -3,14 +3,20 @@
    STEM Physics simulation with interactive aim, levels, and particle FX
    ========================================================================== */
 
-// --- Game Configurations & Constants ---
-const GRAVITY = 220;           // Gravity in pixels/second^2
+// --- Gravity Presets (mapped to SI and Canvas scale) ---
+const GRAVITY_PRESETS = {
+    earth: { name: "โลก", gVal: 220, gSI: 9.8, label: "9.8 m/s²" },
+    moon: { name: "ดวงจันทร์", gVal: 36, gSI: 1.6, label: "1.6 m/s²" },
+    mars: { name: "ดาวอังคาร", gVal: 83, gSI: 3.7, label: "3.7 m/s²" },
+    jupiter: { name: "ดาวพฤหัส", gVal: 558, gSI: 24.8, label: "24.8 m/s²" }
+};
+
 const BALL_RADIUS = 10;
 const CANNON_BASE_X = 80;
-const CANNON_BASE_Y = 470;     // Standard ground level is Y=480, pivot is 470
+const CANNON_BASE_Y = 470;     // Ground Y=480, pivot Y=470
 const CANNON_LENGTH = 65;
 const GROUND_Y = 490;
-const MAX_AMMO = 3;            // User specified: 3 shots per level
+const MAX_AMMO = 3;
 
 // Fireworks Palette
 const FIREWORK_COLORS = ['#06b6d4', '#f43f5e', '#f59e0b', '#10b981', '#a855f7', '#ec4899', '#f97316'];
@@ -20,45 +26,99 @@ const LEVELS = [
     {
         id: 1,
         name: "ด่าน 1: เป้าหมายบนพื้น (ง่าย)",
-        target: { x: 800, y: 466, radius: 24, moving: false }, // resting on ground Y=490 (466 + 24 = 490)
+        target: { x: 800, y: 466, radius: 24 },
         obstacle: null,
+        portals: null,
+        windLocked: true, // Level 1 is always calm
         description: "ปรับมุมยิงเป้าหมายที่ตั้งอยู่บนพื้นหญ้าตรงหน้า"
     },
     {
         id: 2,
         name: "ด่าน 2: เป้าหมายบนอากาศ (ปานกลาง)",
-        target: { x: 850, y: 220, radius: 20, moving: false }, // high up in the air
+        target: { x: 830, y: 220, radius: 20 },
         obstacle: null,
-        description: "เป้าหมายลอยสูงขึ้น ปรับมุมชันขึ้นเพื่อโค้งกระสุนเข้าหาเป้าหมาย"
+        portals: null,
+        windLocked: false,
+        description: "เป้าหมายลอยสูงขึ้น ปรับมุมชันและคำนึงถึงทิศทางลม"
     },
     {
         id: 3,
-        name: "ด่าน 3: อ้อมหลังสิ่งกีดขวาง (ยาก)",
-        target: { x: 820, y: 466, radius: 20, moving: false }, // on ground behind wall
-        obstacle: { x: 450, y: 200, width: 40, height: 290 },  // Wall block
-        description: "เป้าหมายหลบอยู่หลังสิ่งกีดขวาง ยิงข้ามผ่านขอบบนของกำแพง"
+        name: "ด่าน 3: สิ่งกีดขวาง (ยาก)",
+        target: { x: 820, y: 466, radius: 20 },
+        obstacle: { x: 450, y: 220, width: 40, height: 270, moving: false },
+        portals: null,
+        windLocked: false,
+        description: "เป้าหมายหลบอยู่หลังกำแพงกั้นตรงกลาง ต้องยิงวิถีโค้งย้อยข้าม"
+    },
+    {
+        id: 4,
+        name: "ด่าน 4: กำแพงเคลื่อนไหว (ท้าทาย)",
+        target: { x: 840, y: 466, radius: 20 },
+        obstacle: { 
+            x: 460, 
+            y: 250, 
+            width: 40, 
+            height: 240, 
+            moving: true, 
+            minY: 100, 
+            maxY: 320, 
+            dir: 1, 
+            speed: 140 
+        },
+        portals: null,
+        windLocked: false,
+        description: "กำแพงขยับขึ้นลงแนวตั้ง เล็งและกะจังหวะยิงกระสุนให้ข้ามช่องว่าง"
+    },
+    {
+        id: 5,
+        name: "ด่าน 5: ประตูมิติวาร์ป (ขั้นสูง)",
+        target: { x: 860, y: 280, radius: 20 },
+        obstacle: { x: 740, y: 300, width: 30, height: 190 }, // small barrier protecting target
+        portals: { 
+            blue: { x: 380, y: 360, r: 24 }, 
+            orange: { x: 680, y: 160, r: 24 } 
+        },
+        windLocked: false,
+        description: "ยิงผ่านประตูมิติสีฟ้าเพื่อวาร์ปกระสุนมาออกทางประตูสีส้มเข้าเป้าหมาย"
     }
 ];
+
+// --- Audio Effects ---
+const winSound = new Audio('cheer.wav');
+
+function playWinSound() {
+    winSound.currentTime = 0; // reset to beginning
+    winSound.play().catch(err => console.warn("Audio playback blocked by browser security policy:", err));
+}
 
 // --- State Variables ---
 let currentLevelIndex = 0;
 let angleDegrees = 45;
-let launchSpeed = 390;          // Mutable initial velocity (v₀) in pixels/second (default: 65 m/s * 6 = 390)
+let launchSpeed = 390;          // Default velocity v₀ (65 m/s * 6)
 let score = 0;                  // Total running score
-let scoreAtLevelStart = 0;      // Score checkpoints for resetting on level failure
-let ammoRemaining = MAX_AMMO;   // Remaining shots for current level
-let isVictoryState = false;     // Triggered when completing the last level
+let scoreAtLevelStart = 0;      // Score checkpoint at level start
+let ammoRemaining = MAX_AMMO;
+let isVictoryState = false;
+
+// Physics parameters
+let activePlanetKey = "earth";  // Active gravity planet preset
+let currentWind = 0;            // Horizontal wind acceleration (px/s²)
+let selectedProjectile = "standard"; // "standard", "pingpong", "steel", "bouncy"
 
 // Physics objects
-let activeBall = null;        // Currently active flying projectile
-let pastPaths = [];           // Historical paths of shots { points: [{x,y}], color }
-let particles = [];           // Hit / spark particles
-let targetState = null;       // Current target details
+let activeBall = null;        
+let pastPaths = [];           
+let particles = [];           
+let targetState = null;       
+let obstacleState = null;       // Copy of obstacle details (needed if moving)
+
+// Portals state (Level 5)
+let portalState = null;
 
 // Victory Fireworks objects
-let fwRockets = [];           // Flying fireworks rockets
-let fwSparks = [];            // Bursting firework sparks
-let fwSpawnTimer = 0;         // Timer to launch consecutive fireworks
+let fwRockets = [];           
+let fwSparks = [];            
+let fwSpawnTimer = 0;         
 
 // Canvas Setup
 const canvas = document.getElementById('gameCanvas');
@@ -66,12 +126,14 @@ const ctx = canvas.getContext('2d');
 
 // DOM Elements
 const appContainer = document.querySelector('.app-container');
+const gravityPreset = document.getElementById('gravityPreset');
 const angleSlider = document.getElementById('angleSlider');
 const angleVal = document.getElementById('angleVal');
 const velocitySlider = document.getElementById('velocitySlider');
 const velocityVal = document.getElementById('velocityVal');
 const hudAngle = document.getElementById('hudAngle');
 const hudVelocity = document.getElementById('hudVelocity');
+const hudWind = document.getElementById('hudWind');
 const hudDistance = document.getElementById('hudDistance');
 const hudMaxHeight = document.getElementById('hudMaxHeight');
 const shootBtn = document.getElementById('shootBtn');
@@ -85,14 +147,26 @@ const nextLevelBtn = document.getElementById('nextLevelBtn');
 const retryLevelBtn = document.getElementById('retryLevelBtn');
 const restartGameBtn = document.getElementById('restartGameBtn');
 const winMessage = document.getElementById('winMessage');
+const levelClearedDesc = document.getElementById('levelClearedDesc');
 const statShots = document.getElementById('statShots');
 const statAccuracy = document.getElementById('statAccuracy');
+const medalIcon = document.getElementById('medalIcon');
+const medalTitle = document.getElementById('medalTitle');
+const medalBadge = document.getElementById('medalBadge');
 const finalScore = document.getElementById('finalScore');
+
+// Calculator DOM Elements
+const calcV0 = document.getElementById('calcV0');
+const calcTheta = document.getElementById('calcTheta');
+const calcApplyBtn = document.getElementById('calcApplyBtn');
+const calcResR = document.getElementById('calcResR');
+const calcResH = document.getElementById('calcResH');
 
 // --- Initialization ---
 function init() {
     loadLevel(0);
     setupEventListeners();
+    runTheoreticalCalculation();
     
     // Start Game Loop
     let lastTime = 0;
@@ -100,7 +174,6 @@ function init() {
         if (!lastTime) lastTime = timestamp;
         const dt = (timestamp - lastTime) / 1000;
         
-        // Cap dt to prevent huge jumps when tab is inactive
         update(Math.min(dt, 0.1));
         render();
         
@@ -122,13 +195,39 @@ function loadLevel(index) {
     particles = [];
     isVictoryState = false;
     
-    // Lock in the score at level start
+    // Set score to start checkpoint
     score = scoreAtLevelStart;
     scoreBadge.textContent = score;
     
+    // Setup dynamic coordinates copy
     targetState = { ...lvl.target };
     
-    // Reset Controls to Level Defaults
+    if (lvl.obstacle) {
+        obstacleState = { ...lvl.obstacle };
+    } else {
+        obstacleState = null;
+    }
+    
+    if (lvl.portals) {
+        portalState = { ...lvl.portals };
+    } else {
+        portalState = null;
+    }
+    
+    // Generate Wind
+    if (lvl.windLocked) {
+        currentWind = 0;
+        hudWind.textContent = "💨 0.0 m/s";
+    } else {
+        // Random wind speed between -18 m/s (left) and +18 m/s (right)
+        // In px/s^2, scaled by 6: -108 to +108
+        const windVal = -15 + Math.random() * 30; 
+        currentWind = windVal * 6;
+        const dirSymbol = windVal >= 0 ? "➔" : "⬅";
+        hudWind.textContent = `💨 ${Math.abs(windVal).toFixed(1)} m/s ${dirSymbol}`;
+    }
+    
+    // Reset control fields to Level defaults
     angleDegrees = 45;
     angleSlider.value = 45;
     angleVal.textContent = '45°';
@@ -139,26 +238,34 @@ function loadLevel(index) {
     velocityVal.textContent = '65 m/s';
     hudVelocity.textContent = '65 m/s';
     
-    // Update HTML UI
+    // Reset projectile selection UI
+    document.querySelectorAll('.btn-proj').forEach(btn => {
+        if (btn.getAttribute('data-type') === 'standard') {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    selectedProjectile = "standard";
+    
+    // Update HTML badge
     levelBadge.textContent = `ด่าน ${lvl.id}`;
     levelClearedOverlay.classList.remove('active');
     levelFailedOverlay.classList.remove('active');
     gameCompleteOverlay.classList.remove('active');
     appContainer.classList.remove('victory-active');
     
-    // Clear fireworks arrays
     fwRockets = [];
     fwSparks = [];
     
-    // Update ammo dots
     updateAmmoUI();
+    runTheoreticalCalculation();
     
-    // Reset HUD metrics
     hudDistance.textContent = '0.0 m';
     hudMaxHeight.textContent = '0.0 m';
 }
 
-// --- Update Ammo Dot UI ---
+// --- Update Ammo dots ---
 function updateAmmoUI() {
     const ammoDotsContainer = document.getElementById('hudAmmo');
     if (!ammoDotsContainer) return;
@@ -178,6 +285,12 @@ function updateAmmoUI() {
 
 // --- Event Handlers Setup ---
 function setupEventListeners() {
+    // Planetary Select changes
+    gravityPreset.addEventListener('change', (e) => {
+        activePlanetKey = e.target.value;
+        runTheoreticalCalculation();
+    });
+
     // Slider Aiming (Angle)
     angleSlider.addEventListener('input', (e) => {
         angleDegrees = parseInt(e.target.value);
@@ -189,7 +302,17 @@ function setupEventListeners() {
         const mps = parseInt(e.target.value);
         velocityVal.textContent = `${mps} m/s`;
         hudVelocity.textContent = `${mps} m/s`;
-        launchSpeed = mps * 6; // conversion scale
+        launchSpeed = mps * 6; // conversion scale mapping
+    });
+
+    // Projectile Selector Buttons
+    document.querySelectorAll('.btn-proj').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.btn-proj').forEach(b => b.classList.remove('active'));
+            const type = e.target.getAttribute('data-type');
+            e.target.classList.add('active');
+            selectedProjectile = type;
+        });
     });
 
     // Shoot Button
@@ -205,7 +328,6 @@ function setupEventListeners() {
     // Next Level Modal Button
     nextLevelBtn.addEventListener('click', () => {
         if (currentLevelIndex + 1 < LEVELS.length) {
-            // Lock in the score earned from clearing this level before loading next
             scoreAtLevelStart = score;
             loadLevel(currentLevelIndex + 1);
         } else {
@@ -215,7 +337,6 @@ function setupEventListeners() {
 
     // Retry Level Modal Button
     retryLevelBtn.addEventListener('click', () => {
-        // Reset current level (resets score contribution to scoreAtLevelStart)
         loadLevel(currentLevelIndex);
     });
 
@@ -226,11 +347,39 @@ function setupEventListeners() {
         loadLevel(0);
     });
 
+    // Interactive Calculator binds
+    const updateCalculations = () => {
+        runTheoreticalCalculation();
+    };
+    calcV0.addEventListener('input', updateCalculations);
+    calcTheta.addEventListener('input', updateCalculations);
+
+    // Apply values from calculator
+    calcApplyBtn.addEventListener('click', () => {
+        const theta = Math.max(0, Math.min(90, parseInt(calcTheta.value) || 0));
+        const v0 = Math.max(30, Math.min(100, parseInt(calcV0.value) || 30));
+        
+        // Sync values to calculator inputs
+        calcTheta.value = theta;
+        calcV0.value = v0;
+        
+        // Apply to controls
+        angleDegrees = theta;
+        angleSlider.value = theta;
+        updateAngleUI();
+        
+        velocitySlider.value = v0;
+        velocityVal.textContent = `${v0} m/s`;
+        hudVelocity.textContent = `${v0} m/s`;
+        launchSpeed = v0 * 6;
+        
+        runTheoreticalCalculation();
+    });
+
     // Interactive Canvas Mouse Aiming
     let isAiming = false;
 
     function handleAim(clientX, clientY) {
-        // Only allow aiming if ball is not flying and game is active
         if (activeBall || isVictoryState ||
             levelClearedOverlay.classList.contains('active') || 
             levelFailedOverlay.classList.contains('active') ||
@@ -245,12 +394,11 @@ function setupEventListeners() {
         const my = (clientY - rect.top) * scaleY;
         
         const dx = mx - CANNON_BASE_X;
-        const dy = CANNON_BASE_Y - my; // Invert Y
+        const dy = CANNON_BASE_Y - my;
         
         let rad = Math.atan2(dy, dx);
         let deg = Math.round(rad * (180 / Math.PI));
         
-        // Restrict to 0-90 degrees
         if (deg < 0) deg = 0;
         if (deg > 90) deg = 90;
         
@@ -274,7 +422,6 @@ function setupEventListeners() {
         isAiming = false;
     });
 
-    // Touch support for tablets/phones
     canvas.addEventListener('touchstart', (e) => {
         isAiming = true;
         if (e.touches.length > 0) {
@@ -298,9 +445,27 @@ function updateAngleUI() {
     hudAngle.textContent = `${angleDegrees}°`;
 }
 
-// --- Shoot Command ---
+// --- Kinematics Math Calculator Logic ---
+function runTheoreticalCalculation() {
+    const v0 = parseFloat(calcV0.value) || 0;
+    const thetaDeg = parseFloat(calcTheta.value) || 0;
+    const thetaRad = thetaDeg * (Math.PI / 180);
+    
+    const gPreset = GRAVITY_PRESETS[activePlanetKey];
+    const g = gPreset.gSI;
+
+    // Formulas:
+    // Range R = (v₀² * sin(2θ)) / g
+    // Max Height H = (v₀² * sin²(θ)) / (2g)
+    const range = (Math.pow(v0, 2) * Math.sin(2 * thetaRad)) / g;
+    const maxHeight = (Math.pow(v0, 2) * Math.pow(Math.sin(thetaRad), 2)) / (2 * g);
+
+    calcResR.textContent = `${Math.max(0, range).toFixed(1)} m`;
+    calcResH.textContent = `${Math.max(0, maxHeight).toFixed(1)} m`;
+}
+
+// --- Fire Projectile ---
 function fireProjectile() {
-    // Prevent double firing, firing with 0 ammo, or firing when modals are active
     if (activeBall || ammoRemaining <= 0 || isVictoryState) return;
     if (levelClearedOverlay.classList.contains('active') || 
         levelFailedOverlay.classList.contains('active') ||
@@ -308,30 +473,54 @@ function fireProjectile() {
         return;
     }
 
-    // Spend one bullet
     ammoRemaining--;
     updateAmmoUI();
 
     const rad = angleDegrees * (Math.PI / 180);
     
-    // Initial position at muzzle end of cannon barrel
+    // Muzzle coordinates
     const muzzleX = CANNON_BASE_X + CANNON_LENGTH * Math.cos(rad);
     const muzzleY = CANNON_BASE_Y - CANNON_LENGTH * Math.sin(rad);
+
+    // Apply Projectile-specific features
+    let speed = launchSpeed;
+    let dragMultiplier = 1.0;
+    let bounces = 0;
+
+    if (selectedProjectile === "steel") {
+        // Heavy steel reduces muzzle velocity by 20% but ignores wind
+        speed = launchSpeed * 0.8;
+        dragMultiplier = 0.0;
+    } else if (selectedProjectile === "pingpong") {
+        // Ping pong is extremely light, affected twice as much by wind
+        dragMultiplier = 2.2;
+    } else if (selectedProjectile === "bouncy") {
+        // Bouncy ball can bounce up to 2 times
+        bounces = 2;
+        dragMultiplier = 0.8;
+    }
 
     activeBall = {
         x: muzzleX,
         y: muzzleY,
-        vx: launchSpeed * Math.cos(rad),
-        vy: -launchSpeed * Math.sin(rad),
+        vx: speed * Math.cos(rad),
+        vy: -speed * Math.sin(rad),
         trail: [],
-        maxHeight: muzzleY
+        maxHeight: muzzleY,
+        drag: dragMultiplier,
+        bouncesLeft: bounces,
+        justTeleported: false
     };
     
-    // Spawn spark particles at muzzle
-    createSparks(muzzleX, muzzleY, '#06b6d4', 8);
+    // Launch flash colors matching the ammunition types
+    const sparkColor = selectedProjectile === "bouncy" ? "#ec4899" : 
+                       selectedProjectile === "steel" ? "#94a3b8" : 
+                       selectedProjectile === "pingpong" ? "#a855f7" : "#06b6d4";
+    
+    createSparks(muzzleX, muzzleY, sparkColor, 8);
 }
 
-// --- Spawn Particle Sparks ---
+// --- Spawn sparks helper ---
 function createSparks(x, y, color, count = 15) {
     for (let i = 0; i < count; i++) {
         const speed = 50 + Math.random() * 150;
@@ -344,7 +533,7 @@ function createSparks(x, y, color, count = 15) {
             radius: 2 + Math.random() * 3,
             color: color,
             alpha: 1,
-            life: 0.5 + Math.random() * 0.5 // lifetime in seconds
+            life: 0.5 + Math.random() * 0.5
         });
     }
 }
@@ -352,18 +541,17 @@ function createSparks(x, y, color, count = 15) {
 // --- Firework Launch Helper ---
 function spawnFireworkRocket() {
     const x = 150 + Math.random() * (canvas.width - 300);
-    const y = canvas.height; // start at bottom
-    const targetY = 80 + Math.random() * 200; // explode height
+    const y = canvas.height;
+    const targetY = 80 + Math.random() * 200;
     const color = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
     
-    // Initial velocity up
     const vy = -380 - Math.random() * 120;
     const vx = -40 + Math.random() * 80;
     
     fwRockets.push({ x, y, vx, vy, color, targetY });
 }
 
-// --- Firework Explosion Trigger ---
+// --- Explode Firework ---
 function explodeFirework(x, y, color) {
     const sparkCount = 65 + Math.floor(Math.random() * 20);
     for (let i = 0; i < sparkCount; i++) {
@@ -383,11 +571,9 @@ function explodeFirework(x, y, color) {
     }
 }
 
-// --- Update Logic ---
+// --- Update Loop ---
 function update(dt) {
-    // 1. Check if Victory fireworks are running
     if (isVictoryState) {
-        // Spawn scheduler
         fwSpawnTimer -= dt;
         if (fwSpawnTimer <= 0) {
             spawnFireworkRocket();
@@ -401,7 +587,6 @@ function update(dt) {
             r.y += r.vy * dt;
             r.vy += 80 * dt;
 
-            // explode when slowed down at peak or reaching target height
             if (r.vy >= 0 || r.y <= r.targetY) {
                 explodeFirework(r.x, r.y, r.color);
                 fwRockets.splice(i, 1);
@@ -427,82 +612,167 @@ function update(dt) {
         return;
     }
 
-    // 2. Normal Gameplay Update
+    // 1. Update moving obstacles (Level 4)
+    if (obstacleState && obstacleState.moving) {
+        obstacleState.y += obstacleState.speed * obstacleState.dir * dt;
+        if (obstacleState.y > obstacleState.maxY) {
+            obstacleState.y = obstacleState.maxY;
+            obstacleState.dir = -1;
+        } else if (obstacleState.y < obstacleState.minY) {
+            obstacleState.y = obstacleState.minY;
+            obstacleState.dir = 1;
+        }
+    }
+
+    // 2. Projectile update loop
     if (activeBall) {
-        // Record trail points
         activeBall.trail.push({ x: activeBall.x, y: activeBall.y });
         if (activeBall.trail.length > 100) activeBall.trail.shift();
 
-        // Standard kinematics
+        // Apply wind (accelerating in x direction, scaled by projectile drag value)
+        const windAcceleration = currentWind * activeBall.drag;
+        activeBall.vx += windAcceleration * dt;
+
+        // Apply gravity preset
+        const gVal = GRAVITY_PRESETS[activePlanetKey].gVal;
+        activeBall.vy += gVal * dt;
+
+        // Move position
         activeBall.x += activeBall.vx * dt;
         activeBall.y += activeBall.vy * dt;
-        activeBall.vy += GRAVITY * dt;
 
-        // Keep track of highest peak reached
         if (activeBall.y < activeBall.maxHeight) {
             activeBall.maxHeight = activeBall.y;
         }
 
-        // Live HUD updates
-        const currentDistance = (activeBall.x - CANNON_BASE_X) / 6; // scale factor
+        // Realtime stats updates
+        const currentDistance = (activeBall.x - CANNON_BASE_X) / 6;
         const currentMaxHeight = (CANNON_BASE_Y - activeBall.maxHeight) / 6;
         hudDistance.textContent = `${Math.max(0, currentDistance).toFixed(1)} m`;
         hudMaxHeight.textContent = `${Math.max(0, currentMaxHeight).toFixed(1)} m`;
 
-        // Check Collisions
-        let hitSomething = false;
-        
-        // Ground Collision
+        let collided = false;
+        let groundCollision = false;
+        let obstacleCollision = false;
+
+        // Ground check
         if (activeBall.y >= GROUND_Y) {
-            activeBall.y = GROUND_Y;
-            createSparks(activeBall.x, activeBall.y, '#64748b', 10);
-            hitSomething = true;
+            groundCollision = true;
+            collided = true;
         }
-        
-        // Obstacle Collision
-        const lvl = LEVELS[currentLevelIndex];
-        if (lvl.obstacle) {
-            const obs = lvl.obstacle;
+
+        // Obstacle check
+        if (obstacleState) {
+            const obs = obstacleState;
             if (activeBall.x >= obs.x && activeBall.x <= obs.x + obs.width &&
                 activeBall.y >= obs.y && activeBall.y <= obs.y + obs.height) {
-                createSparks(activeBall.x, activeBall.y, '#ef4444', 15);
-                hitSomething = true;
+                obstacleCollision = true;
+                collided = true;
             }
         }
 
-        // Out of Bounds checks
-        if (activeBall.x < 0 || activeBall.x > canvas.width) {
-            hitSomething = true;
+        // Bouncy Ball reflections
+        if (collided && activeBall.bouncesLeft > 0) {
+            activeBall.bouncesLeft--;
+            createSparks(activeBall.x, activeBall.y, '#ec4899', 12);
+            
+            if (groundCollision) {
+                activeBall.y = GROUND_Y;
+                activeBall.vy = -activeBall.vy * 0.7; // rebound coefficient
+                activeBall.vx = activeBall.vx * 0.8;  // friction loss
+            } else if (obstacleCollision) {
+                const obs = obstacleState;
+                // Calculate overlap depths to find which side it collided with
+                const fromLeft = Math.abs(activeBall.x - obs.x);
+                const fromRight = Math.abs(activeBall.x - (obs.x + obs.width));
+                const fromTop = Math.abs(activeBall.y - obs.y);
+                const fromBottom = Math.abs(activeBall.y - (obs.y + obs.height));
+
+                const minOverlap = Math.min(fromLeft, fromRight, fromTop, fromBottom);
+
+                if (minOverlap === fromLeft) {
+                    activeBall.x = obs.x - 2;
+                    activeBall.vx = -activeBall.vx * 0.7;
+                } else if (minOverlap === fromRight) {
+                    activeBall.x = obs.x + obs.width + 2;
+                    activeBall.vx = -activeBall.vx * 0.7;
+                } else if (minOverlap === fromTop) {
+                    activeBall.y = obs.y - 2;
+                    activeBall.vy = -activeBall.vy * 0.7;
+                } else {
+                    activeBall.y = obs.y + obs.height + 2;
+                    activeBall.vy = -activeBall.vy * 0.7;
+                }
+            }
+            collided = false; // Reset collision state as it bounced
         }
 
-        // Target Collision
-        const dx = activeBall.x - targetState.x;
-        const dy = activeBall.y - targetState.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        
-        if (dist <= BALL_RADIUS + targetState.radius) {
-            // TARGET HIT! Success!
-            createSparks(targetState.x, targetState.y, '#f59e0b', 35);
-            handleLevelCleared();
-            return;
+        // Out of Bounds check
+        if (activeBall && (activeBall.x < 0 || activeBall.x > canvas.width)) {
+            collided = true;
         }
 
-        // If hit ground, obstacle or went offscreen, save trail and deactivate
-        if (hitSomething) {
+        // Target check
+        if (activeBall) {
+            const dx = activeBall.x - targetState.x;
+            const dy = activeBall.y - targetState.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist <= BALL_RADIUS + targetState.radius) {
+                createSparks(targetState.x, targetState.y, '#f59e0b', 35);
+                handleLevelCleared();
+                return;
+            }
+        }
+
+        // Portals Portal collision (Level 5)
+        if (activeBall && portalState) {
+            const pBlue = portalState.blue;
+            const pOrange = portalState.orange;
+
+            // Blue portal detection
+            const dxBlue = activeBall.x - pBlue.x;
+            const dyBlue = activeBall.y - pBlue.y;
+            const dBlue = Math.sqrt(dxBlue * dxBlue + dyBlue * dyBlue);
+
+            if (dBlue <= BALL_RADIUS + pBlue.r && !activeBall.justTeleported) {
+                // Teleport to orange
+                activeBall.x = pOrange.x;
+                activeBall.y = pOrange.y;
+                activeBall.justTeleported = true;
+                
+                // Teleport effect spark flash
+                createSparks(pBlue.x, pBlue.y, '#3b82f6', 15);
+                createSparks(pOrange.x, pOrange.y, '#f97316', 15);
+            }
+
+            // Reset teleport lock once it flies away from both portals
+            if (activeBall.justTeleported) {
+                const dxOrange = activeBall.x - pOrange.x;
+                const dyOrange = activeBall.y - pOrange.y;
+                const dOrange = Math.sqrt(dxOrange * dxOrange + dyOrange * dyOrange);
+                
+                if (dBlue > pBlue.r + 15 && dOrange > pOrange.r + 15) {
+                    activeBall.justTeleported = false;
+                }
+            }
+        }
+
+        // Final deactivation if collision holds
+        if (collided) {
             pastPaths.push({
                 points: [...activeBall.trail, { x: activeBall.x, y: activeBall.y }],
                 color: 'rgba(148, 163, 184, 0.25)'
             });
             activeBall = null;
 
-            // Check if ammo is depleted and ball is gone
             if (ammoRemaining === 0) {
                 handleLevelFailed();
             }
         }
     }
 
-    // Update active gameplay particles
+    // Update active particles
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx * dt;
@@ -516,15 +786,51 @@ function update(dt) {
     }
 }
 
-// --- Level Success Trigger ---
+// --- Level Success Hook ---
 function handleLevelCleared() {
     activeBall = null;
     
-    // Add 100 points
-    score += 100;
+    // Play cheer audio
+    playWinSound();
+    
+    const shotsUsed = MAX_AMMO - ammoRemaining;
+    const accuracy = Math.round((1 / shotsUsed) * 100);
+    
+    statShots.textContent = shotsUsed;
+    statAccuracy.textContent = `${accuracy}%`;
+    winMessage.textContent = `ชนะด่าน ${LEVELS[currentLevelIndex].id}!`;
+
+    // Award Medal based on accuracy / shots used
+    let medalTxt = "";
+    let medalStarStr = "";
+    let pointsAwarded = 50;
+
+    if (shotsUsed === 1) {
+        medalIcon.textContent = "🥇";
+        medalTxt = "เหรียญทอง (Sniper)";
+        medalStarStr = "⭐️⭐️⭐️";
+        pointsAwarded = 150;
+        levelClearedDesc.textContent = "สุดยอดความแม่นยำ! คุณยิงโดนเป้าหมายได้ในการยิงครั้งแรก!";
+    } else if (shotsUsed === 2) {
+        medalIcon.textContent = "🥈";
+        medalTxt = "เหรียญเงิน (Marksman)";
+        medalStarStr = "⭐️⭐️";
+        pointsAwarded = 100;
+        levelClearedDesc.textContent = "ยอดเยี่ยม! คุณวิเคราะห์ความคลาดเคลื่อนและปรับแก้ได้ดีในนัดที่สอง";
+    } else {
+        medalIcon.textContent = "🥉";
+        medalTxt = "เหรียญทองแดง (Shooter)";
+        medalStarStr = "⭐️";
+        pointsAwarded = 50;
+        levelClearedDesc.textContent = "สำเร็จ! คุณยิงทำลายเป้าหมายได้สำเร็จตามข้อจำกัดกระสุน";
+    }
+
+    score += pointsAwarded;
     scoreBadge.textContent = score;
 
-    // Check if this was the last level
+    medalTitle.textContent = medalTxt;
+    document.querySelector('.medal-stars').textContent = medalStarStr;
+
     if (currentLevelIndex === LEVELS.length - 1) {
         setTimeout(() => {
             triggerVictoryCelebration();
@@ -532,42 +838,27 @@ function handleLevelCleared() {
         return;
     }
     
-    // Normal level success card
-    const shotsUsed = MAX_AMMO - ammoRemaining;
-    const accuracy = Math.round((1 / shotsUsed) * 100);
-    
-    statShots.textContent = shotsUsed;
-    statAccuracy.textContent = `${accuracy}%`;
-    winMessage.textContent = `ชนะด่าน ${LEVELS[currentLevelIndex].id}!`;
-    
     setTimeout(() => {
         levelClearedOverlay.classList.add('active');
     }, 400);
 }
 
-// --- Level Failure Trigger ---
+// --- Level Failure Hook ---
 function handleLevelFailed() {
     activeBall = null;
-    
     setTimeout(() => {
         levelFailedOverlay.classList.add('active');
     }, 400);
 }
 
-// --- Trigger Victory Celebration State ---
+// --- Victory Celebration ---
 function triggerVictoryCelebration() {
     isVictoryState = true;
     
-    // Hide game interfaces via CSS transition
     appContainer.classList.add('victory-active');
-    
-    // Set score badge in modal
     finalScore.textContent = score;
-    
-    // Open Complete Overlay
     gameCompleteOverlay.classList.add('active');
     
-    // Prime immediate rockets
     fwSpawnTimer = 0;
     for (let i = 0; i < 3; i++) {
         setTimeout(spawnFireworkRocket, i * 250);
@@ -576,7 +867,7 @@ function triggerVictoryCelebration() {
 
 // --- Rendering Loop ---
 function render() {
-    // 1. Victory Render Screen (Pure black + Colorful Fireworks)
+    // 1. Victory Fireworks Screen
     if (isVictoryState) {
         ctx.fillStyle = 'rgba(9, 13, 22, 0.16)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -608,16 +899,19 @@ function render() {
         return;
     }
 
-    // 2. Normal Gameplay Rendering
+    // 2. Normal Gameplay Canvas Rendering
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Draw Grid Lines
     drawGrid();
 
-    // Draw Obstacles
-    const lvl = LEVELS[currentLevelIndex];
-    if (lvl.obstacle) {
-        drawObstacle(lvl.obstacle);
+    // Draw Obstacles (Wall)
+    if (obstacleState) {
+        drawObstacle(obstacleState);
+    }
+
+    // Draw Teleport Portals (Level 5)
+    if (portalState) {
+        drawPortals(portalState);
     }
 
     // Draw Target
@@ -625,28 +919,22 @@ function render() {
         drawTarget(targetState);
     }
 
-    // Draw Ground
     drawGround();
 
-    // Draw Trajectory Prediction (when ball is not flying and ammo is left)
+    // Trajectory Predict Line
     if (!activeBall && ammoRemaining > 0 &&
         !levelClearedOverlay.classList.contains('active') &&
         !levelFailedOverlay.classList.contains('active')) {
         drawPrediction();
     }
 
-    // Draw Past Shot Trails
     drawPastTrails();
-
-    // Draw Cannon
     drawCannon();
 
-    // Draw Active Projectile
     if (activeBall) {
         drawProjectile(activeBall);
     }
 
-    // Draw Particles
     drawParticles();
 }
 
@@ -656,16 +944,12 @@ function drawGrid() {
     ctx.strokeStyle = 'rgba(32, 46, 76, 0.15)';
     ctx.lineWidth = 1;
     const gridSize = 40;
-    
-    // Vertical gridlines
     for (let x = 0; x < canvas.width; x += gridSize) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, canvas.height);
         ctx.stroke();
     }
-    
-    // Horizontal gridlines
     for (let y = 0; y < canvas.height; y += gridSize) {
         ctx.beginPath();
         ctx.moveTo(0, y);
@@ -677,7 +961,6 @@ function drawGrid() {
 function drawGround() {
     ctx.fillStyle = '#090d16';
     ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
-    
     ctx.strokeStyle = '#202e4c';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -698,36 +981,74 @@ function drawObstacle(obs) {
     ctx.shadowBlur = 4;
     ctx.shadowColor = 'rgba(244, 63, 94, 0.4)';
     ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
-    
     ctx.shadowBlur = 0;
+}
+
+function drawPortals(portals) {
+    const pulse = Math.abs(Math.sin(Date.now() / 200)) * 4;
+    
+    // Draw Blue Entrance Portal
+    ctx.save();
+    ctx.shadowBlur = 10 + pulse;
+    ctx.shadowColor = '#3b82f6';
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(portals.blue.x, portals.blue.y, portals.blue.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    
+    // Inner swirl
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(portals.blue.x, portals.blue.y, portals.blue.r * 0.6, Date.now() / 1000, Date.now() / 1000 + Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Draw Orange Exit Portal
+    ctx.save();
+    ctx.shadowBlur = 10 + pulse;
+    ctx.shadowColor = '#f97316';
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(portals.orange.x, portals.orange.y, portals.orange.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    
+    // Inner swirl
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(portals.orange.x, portals.orange.y, portals.orange.r * 0.6, -Date.now() / 1000, -Date.now() / 1000 + Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 }
 
 function drawTarget(target) {
     const pulseFactor = 2 + Math.abs(Math.sin(Date.now() / 250)) * 4;
-    
     ctx.shadowBlur = 8 + pulseFactor;
     ctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
     
-    // Ring 1 (Outer - Gold)
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ring 2 (Inner Dark)
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#0b0f19';
     ctx.beginPath();
     ctx.arc(target.x, target.y, target.radius * 0.65, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ring 3 (Bulls-eye)
     ctx.fillStyle = '#f43f5e';
     ctx.beginPath();
     ctx.arc(target.x, target.y, target.radius * 0.3, 0, Math.PI * 2);
     ctx.fill();
     
-    // Support pole
     ctx.strokeStyle = '#475569';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -802,8 +1123,22 @@ function drawPrediction() {
 
     let x = muzzleX;
     let y = muzzleY;
-    let vx = launchSpeed * Math.cos(rad);
-    let vy = -launchSpeed * Math.sin(rad);
+
+    // Apply projectile characteristics to speed/drag prediction
+    let speed = launchSpeed;
+    let dragMultiplier = 1.0;
+    
+    if (selectedProjectile === "steel") {
+        speed = launchSpeed * 0.8;
+        dragMultiplier = 0.0;
+    } else if (selectedProjectile === "pingpong") {
+        dragMultiplier = 2.2;
+    } else if (selectedProjectile === "bouncy") {
+        dragMultiplier = 0.8;
+    }
+
+    let vx = speed * Math.cos(rad);
+    let vy = -speed * Math.sin(rad);
 
     ctx.strokeStyle = 'rgba(6, 182, 212, 0.25)';
     ctx.lineWidth = 2;
@@ -813,11 +1148,16 @@ function drawPrediction() {
 
     const stepDt = 0.05;
     const lvl = LEVELS[currentLevelIndex];
+    const gVal = GRAVITY_PRESETS[activePlanetKey].gVal;
 
-    for (let t = 0; t < 3; t += stepDt) {
+    for (let t = 0; t < 3.5; t += stepDt) {
+        // apply wind prediction
+        const windAcceleration = currentWind * dragMultiplier;
+        vx += windAcceleration * stepDt;
+        vy += gVal * stepDt;
+
         x += vx * stepDt;
         y += vy * stepDt;
-        vy += GRAVITY * stepDt;
 
         ctx.lineTo(x, y);
 
@@ -825,7 +1165,7 @@ function drawPrediction() {
             break;
         }
 
-        if (lvl.obstacle) {
+        if (lvl.obstacle && !lvl.obstacle.moving) {
             const obs = lvl.obstacle;
             if (x >= obs.x && x <= obs.x + obs.width && y >= obs.y && y <= obs.y + obs.height) {
                 break;
@@ -836,7 +1176,6 @@ function drawPrediction() {
     ctx.setLineDash([]);
 }
 
-// Draw past trails
 function drawPastTrails() {
     ctx.lineWidth = 1.5;
     for (let path of pastPaths) {
@@ -850,7 +1189,6 @@ function drawPastTrails() {
     }
 }
 
-// Draw normal gameplay particles
 function drawParticles() {
     for (let p of particles) {
         ctx.save();
